@@ -42,19 +42,23 @@
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
+html { background: var(--abyss); }
 body {
   margin: 0;
   color: var(--pale);
-  background:
-    radial-gradient(1200px 700px at 50% -10%, #17223a 0%, rgba(23, 34, 58, 0) 70%),
-    radial-gradient(900px 600px at 100% 40%, rgba(40, 52, 86, .35), rgba(0, 0, 0, 0) 70%),
-    linear-gradient(180deg, var(--deep) 0%, var(--abyss) 100%);
-  background-attachment: fixed;
+  background: var(--abyss);
   font-family: var(--sans);
   font-size: 16px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+}
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(1200px 700px at 50% -10%, #17223a 0%, rgba(23, 34, 58, 0) 70%),
+    radial-gradient(900px 600px at 100% 40%, rgba(40, 52, 86, .35), rgba(0, 0, 0, 0) 70%),
+    linear-gradient(180deg, var(--deep) 0%, var(--abyss) 100%);
 }
 #motes { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
 a { color: var(--soul); text-decoration: none; }
@@ -78,6 +82,13 @@ nav.top .links { margin-left: auto; display: flex; gap: 22px; font-size: 14px; }
 nav.top .links a { color: var(--mist); }
 nav.top .links a:hover { color: var(--pale); text-decoration: none; }
 @media (max-width: 720px) { nav.top .links a.optional { display: none; } }
+@media (max-width: 480px) {
+  nav.top .links { gap: 14px; }
+  .hero h1 { letter-spacing: .12em; padding-left: .12em; }
+  .tabs button { min-width: 0; flex-basis: 40%; }
+  .install .body { padding: 18px 14px 14px; }
+  .terminal pre { font-size: 11.5px; padding: 16px 14px; }
+}
 
 /* ---------- hero ---------- */
 .hero { text-align: center; padding: 84px 0 40px; }
@@ -148,7 +159,7 @@ h2 {
   border-radius: 10px; padding: 14px 14px 14px 16px; font-family: var(--mono); font-size: 14px; color: var(--pale);
 }
 .command .prompt { color: var(--soul); user-select: none; }
-.command code { background: none; border: 0; padding: 0; flex: 1; overflow-x: auto; white-space: nowrap; font-size: 14px; }
+.command code { background: none; border: 0; padding: 0; flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font-size: 14px; }
 .copy {
   border: 1px solid var(--edge); background: var(--stone-2); color: var(--pale); border-radius: 8px;
   padding: 7px 12px; font: 600 13px var(--sans); cursor: pointer; transition: border-color .2s;
