@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vengefly — a Hollow Knight mod manager for the terminal</title>
+<meta name="description" content="Install, update and switch Hollow Knight mods from your terminal. Built on the Modding API and ModLinks. Windows, macOS and Linux; Steam, GOG and Xbox; native or under Wine.">
+<meta name="theme-color" content="#070a12">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Vengefly — a Hollow Knight mod manager for the terminal">
+<meta property="og:description" content="ModLinks installs with dependencies, the Modding API in one command, profiles, a doctor that reads ModLog.txt. Every platform the game runs on.">
+<meta property="og:image" content="https://faarisaahmed.github.io/Vengefly/assets/og.png">
+<meta property="og:url" content="https://faarisaahmed.github.io/Vengefly/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --abyss: #05070d;
+  --deep: #070a12;
+  --stone: #0e1422;
+  --stone-2: #141c2e;
+  --edge: #24304a;
+  --edge-soft: #1a2338;
+  --pale: #e9eef8;
+  --mist: #aab6cc;
+  --dim: #6f7c95;
+  --soul: #a9c8ff;
+  --soul-glow: rgba(150, 190, 255, .35);
+  --infection: #f2a65a;
+  --ok: #8fd1b0;
+  --bad: #e38f8f;
+  --serif: "Cinzel", "Trajan Pro", Georgia, serif;
+  --prose: "Cormorant Garamond", Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius: 14px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  color: var(--pale);
+  background:
+    radial-gradient(1200px 700px at 50% -10%, #17223a 0%, rgba(23, 34, 58, 0) 70%),
+    radial-gradient(900px 600px at 100% 40%, rgba(40, 52, 86, .35), rgba(0, 0, 0, 0) 70%),
+    linear-gradient(180deg, var(--deep) 0%, var(--abyss) 100%);
+  background-attachment: fixed;
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+#motes { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+a { color: var(--soul); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, kbd, pre { font-family: var(--mono); }
+code { background: rgba(169, 200, 255, .08); border: 1px solid var(--edge-soft); border-radius: 6px; padding: .05em .4em; font-size: .9em; }
+main, header, footer { position: relative; z-index: 1; }
+.wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+
+/* ---------- nav ---------- */
+nav.top {
+  position: sticky; top: 0; z-index: 10;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  background: rgba(7, 10, 18, .72);
+  border-bottom: 1px solid var(--edge-soft);
+}
+nav.top .wrap { display: flex; align-items: center; gap: 22px; height: 60px; }
+nav.top .brand { display: flex; align-items: center; gap: 10px; font-family: var(--serif); letter-spacing: .14em; color: var(--pale); font-size: 15px; }
+nav.top .brand img { width: 34px; height: auto; filter: drop-shadow(0 0 8px var(--soul-glow)); }
+nav.top .links { margin-left: auto; display: flex; gap: 22px; font-size: 14px; }
+nav.top .links a { color: var(--mist); }
+nav.top .links a:hover { color: var(--pale); text-decoration: none; }
+@media (max-width: 720px) { nav.top .links a.optional { display: none; } }
+
+/* ---------- hero ---------- */
+.hero { text-align: center; padding: 84px 0 40px; }
+.hero .logo {
+  width: min(300px, 70vw); height: auto;
+  filter: drop-shadow(0 0 28px rgba(150, 190, 255, .28)) drop-shadow(0 12px 24px rgba(0, 0, 0, .6));
+  animation: hover 6s ease-in-out infinite;
+}
+@keyframes hover {
+  0%, 100% { transform: translate(0, 0) rotate(-1deg); }
+  25% { transform: translate(6px, -10px) rotate(1deg); }
+  50% { transform: translate(0, -4px) rotate(0deg); }
+  75% { transform: translate(-6px, -12px) rotate(-2deg); }
+}
+.hero h1 {
+  font-family: var(--serif); font-weight: 700; letter-spacing: .22em;
+  font-size: clamp(44px, 8vw, 84px); margin: 26px 0 0; line-height: 1;
+  background: linear-gradient(180deg, #ffffff 10%, #b8c6e0 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: 0 0 40px rgba(150, 190, 255, .12);
+  padding-left: .22em;
+}
+.flourish { display: block; margin: 18px auto; width: min(420px, 80vw); height: 28px; color: var(--mist); opacity: .85; }
+.hero .tagline { font-family: var(--prose); font-style: italic; font-size: clamp(22px, 3vw, 28px); color: var(--mist); margin: 0 auto; max-width: 720px; }
+.hero .sub { color: var(--dim); max-width: 640px; margin: 14px auto 0; }
+.cta { display: flex; justify-content: center; gap: 14px; margin-top: 30px; flex-wrap: wrap; }
+.button {
+  display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 999px;
+  font-weight: 600; font-size: 15px; border: 1px solid var(--edge); color: var(--pale);
+  background: rgba(20, 28, 46, .7); transition: border-color .2s, box-shadow .2s, transform .2s;
+}
+.button:hover { text-decoration: none; border-color: var(--soul); box-shadow: 0 0 22px var(--soul-glow); transform: translateY(-1px); }
+.button.primary { background: linear-gradient(180deg, #dfe8fb, #a9bde4); color: #0b1222; border-color: transparent; }
+.button.primary:hover { box-shadow: 0 0 30px rgba(190, 215, 255, .55); }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 22px; padding: 4px 12px; border-radius: 999px;
+  border: 1px solid var(--edge-soft); color: var(--dim); font-size: 13px; font-family: var(--mono);
+}
+.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+
+/* ---------- sections ---------- */
+section { padding: 64px 0; }
+h2 {
+  font-family: var(--serif); font-weight: 500; letter-spacing: .16em; text-transform: uppercase;
+  font-size: clamp(20px, 2.6vw, 26px); text-align: center; margin: 0 0 6px; color: var(--pale);
+}
+.lede { text-align: center; color: var(--mist); font-family: var(--prose); font-size: 21px; font-style: italic; margin: 0 auto 34px; max-width: 700px; }
+.panel {
+  background: linear-gradient(180deg, rgba(20, 28, 46, .78), rgba(12, 17, 29, .78));
+  border: 1px solid var(--edge-soft); border-radius: var(--radius);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .03);
+}
+
+/* ---------- install ---------- */
+.install { max-width: 780px; margin: 0 auto; padding: 8px; }
+.tabs { display: flex; gap: 4px; padding: 6px; border-bottom: 1px solid var(--edge-soft); flex-wrap: wrap; }
+.tabs button {
+  flex: 1; min-width: 110px; background: none; border: 0; color: var(--mist); font: 600 14px var(--sans);
+  padding: 10px 12px; border-radius: 10px; cursor: pointer; transition: background .2s, color .2s;
+}
+.tabs button[aria-selected="true"] { background: rgba(169, 200, 255, .1); color: var(--pale); box-shadow: inset 0 0 0 1px var(--edge); }
+.tabs button .here { display: none; margin-left: 6px; font-size: 11px; color: var(--infection); font-weight: 600; }
+.tabs button.detected .here { display: inline; }
+.install .body { padding: 22px 22px 18px; }
+.install .step { color: var(--mist); margin: 0 0 10px; }
+.command {
+  display: flex; align-items: center; gap: 12px; background: #04060b; border: 1px solid var(--edge);
+  border-radius: 10px; padding: 14px 14px 14px 16px; font-family: var(--mono); font-size: 14px; color: var(--pale);
+}
+.command .prompt { color: var(--soul); user-select: none; }
+.command code { background: none; border: 0; padding: 0; flex: 1; overflow-x: auto; white-space: nowrap; font-size: 14px; }
+.copy {
+  border: 1px solid var(--edge); background: var(--stone-2); color: var(--pale); border-radius: 8px;
+  padding: 7px 12px; font: 600 13px var(--sans); cursor: pointer; transition: border-color .2s;
+}
+.copy:hover { border-color: var(--soul); }
+.copy.done { color: var(--ok); border-color: var(--ok); }
+.install .then { color: var(--dim); font-size: 14px; margin: 14px 0 0; }
+.install .note { margin: 14px 0 0; font-size: 14px; color: var(--mist); border-left: 2px solid var(--infection); padding: 2px 0 2px 12px; }
+
+/* ---------- terminal ---------- */
+.terminal { max-width: 860px; margin: 0 auto; overflow: hidden; }
+.terminal .bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--edge-soft); }
+.terminal .bar i { width: 11px; height: 11px; border-radius: 50%; background: #2a344b; display: inline-block; }
+.terminal .bar span { margin-left: 10px; color: var(--dim); font: 13px var(--mono); }
+.terminal pre {
+  margin: 0; padding: 20px 22px; height: 460px; overflow: hidden; font-size: 13.5px; line-height: 1.6; color: #c9d3e6;
+  white-space: pre-wrap; word-break: break-word;
+}
+.t-acc { color: var(--soul); } .t-ok { color: var(--ok); } .t-bad { color: var(--bad); }
+.t-warn { color: var(--infection); } .t-dim { color: var(--dim); } .t-w { color: #fff; }
+.caret { display: inline-block; width: .6em; background: var(--soul); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ---------- charms (features) ---------- */
+.charms { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+.charm { padding: 22px 22px 20px; position: relative; overflow: hidden; transition: border-color .25s, transform .25s; }
+.charm:hover { border-color: var(--edge); transform: translateY(-2px); }
+.charm::after {
+  content: ""; position: absolute; right: -40px; top: -40px; width: 120px; height: 120px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(150, 190, 255, .14), rgba(0, 0, 0, 0) 70%);
+}
+.charm h3 { margin: 0 0 4px; font-family: var(--serif); font-weight: 500; letter-spacing: .06em; font-size: 18px; }
+.notches { display: flex; gap: 5px; margin: 0 0 12px; }
+.notches b { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--mist); background: radial-gradient(circle at 35% 35%, #fff, #9fb2d6); box-shadow: 0 0 6px var(--soul-glow); }
+.charm p { margin: 0; color: var(--mist); font-size: 15px; }
+.charm code { font-size: 13px; }
+
+/* ---------- commands ---------- */
+.commands { max-width: 860px; margin: 0 auto; padding: 18px; }
+.filter {
+  width: 100%; background: #04060b; border: 1px solid var(--edge); border-radius: 10px; color: var(--pale);
+  font: 15px var(--mono); padding: 12px 14px; outline: none;
+}
+.filter:focus { border-color: var(--soul); box-shadow: 0 0 0 3px rgba(150, 190, 255, .12); }
+.cmdlist { list-style: none; padding: 0; margin: 14px 0 0; }
+.cmdlist li { display: grid; grid-template-columns: 220px 1fr; gap: 14px; padding: 11px 6px; border-bottom: 1px solid var(--edge-soft); }
+.cmdlist li:last-child { border-bottom: 0; }
+.cmdlist .name { font-family: var(--mono); color: var(--soul); font-size: 14px; }
+.cmdlist .group { display: inline-block; margin-left: 8px; font: 600 10px var(--sans); letter-spacing: .1em; color: var(--dim); text-transform: uppercase; }
+.cmdlist .what { color: var(--mist); font-size: 15px; }
+.cmdlist .what small { display: block; color: var(--dim); font-family: var(--mono); font-size: 12.5px; margin-top: 2px; }
+.cmdlist .none { grid-template-columns: 1fr; color: var(--dim); text-align: center; }
+@media (max-width: 640px) { .cmdlist li { grid-template-columns: 1fr; gap: 2px; } }
+
+/* ---------- platforms ---------- */
+.platforms { max-width: 860px; margin: 0 auto; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--edge-soft); }
+th { font: 600 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+td { color: var(--mist); }
+td:first-child { color: var(--pale); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+.yes { color: var(--ok); }
+
+/* ---------- faq ---------- */
+.faq { max-width: 780px; margin: 0 auto; }
+details { border-bottom: 1px solid var(--edge-soft); padding: 4px 0; }
+summary {
+  cursor: pointer; list-style: none; padding: 16px 30px 16px 4px; position: relative;
+  font-family: var(--prose); font-size: 21px; color: var(--pale);
+}
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; position: absolute; right: 6px; top: 13px; color: var(--soul); font: 400 24px var(--sans); transition: transform .2s; }
+details[open] summary::after { transform: rotate(45deg); }
+details p { margin: 0 4px 16px; color: var(--mist); }
+
+/* ---------- footer ---------- */
+footer { padding: 40px 0 60px; text-align: center; color: var(--dim); font-size: 14px; }
+footer .flourish { opacity: .5; }
+footer p { margin: 6px 0; }
+
+.reveal { opacity: 0; transform: translateY(14px); transition: opacity .7s ease, transform .7s ease; }
+.reveal.seen { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .hero .logo, .caret { animation: none; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  #motes { display: none; }
+}
+</style>
+</head>
+<body>
+<canvas id="motes" aria-hidden="true"></canvas>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="flourish" viewBox="0 0 420 28">
+    <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round">
+      <path d="M20 14 H170"/>
+      <path d="M250 14 H400"/>
+      <path d="M170 14 C182 4, 194 4, 200 14 C194 24, 182 24, 170 14"/>
+      <path d="M250 14 C238 4, 226 4, 220 14 C226 24, 238 24, 250 14"/>
+      <path d="M132 14 C142 6, 152 8, 156 14"/>
+      <path d="M288 14 C278 6, 268 8, 264 14"/>
+      <circle cx="14" cy="14" r="2.2"/>
+      <circle cx="406" cy="14" r="2.2"/>
+    </g>
+    <path d="M210 4 L216 14 L210 24 L204 14 Z" fill="currentColor"/>
+  </symbol>
+</svg>
+
+<nav class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/logo.png" alt="">VENGEFLY</a>
+    <div class="links">
+      <a href="#install">Install</a>
+      <a class="optional" href="#features">Features</a>
+      <a href="#commands">Commands</a>
+      <a class="optional" href="#faq">FAQ</a>
+      <a href="https://github.com/faarisaahmed/Vengefly">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <img class="logo" src="assets/logo.png" alt="Vengefly logo: a pale-skulled vengefly in flight">
+    <h1>VENGEFLY</h1>
+    <svg class="flourish" aria-hidden="true"><use href="#flourish"/></svg>
+    <p class="tagline">A Hollow Knight mod manager for the terminal.</p>
+    <p class="sub">Install, update and switch mods from ModLinks, put the Modding API in place in one command, and find out why a mod didn't load — on every platform the game runs on.</p>
+    <div class="cta">
+      <a class="button primary" href="#install">Install Vengefly</a>
+      <a class="button" href="https://github.com/faarisaahmed/Vengefly">View on GitHub</a>
+    </div>
+    <span class="chip" id="version"><span class="dot"></span><span id="version-text">latest release</span></span>
+  </div>
+</header>
+
+<main>
+
+<section id="install">
+  <div class="wrap reveal">
+    <h2>Install</h2>
+    <p class="lede">One line. Python is fetched privately if you don't have it.</p>
+    <div class="panel install">
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div class="body">
+        <p class="step" id="install-step"></p>
+        <div class="command">
+          <span class="prompt" id="install-prompt">$</span>
+          <code id="install-cmd"></code>
+          <button class="copy" id="copy" type="button">Copy</button>
+        </div>
+        <p class="then" id="install-then"></p>
+        <p class="note">No launch options, no injectors: the Modding API is part of the game's own code, so mods load whether you start the game from Steam, GOG, a Wine wrapper or <code>/launch</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="wrap reveal">
+    <h2>In the terminal</h2>
+    <p class="lede">Type <code>/</code> for the menu. Arrow keys, space and enter for everything else.</p>
+    <div class="panel terminal">
+      <div class="bar"><i></i><i></i><i></i><span>vengefly</span></div>
+      <pre id="screen" aria-label="Animated example of a Vengefly session"></pre>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2 class="reveal">Charms</h2>
+    <p class="lede reveal">Everything it does, equipped from the start.</p>
+    <div class="charms">
+      <div class="panel charm reveal">
+        <h3>ModLinks, browsed</h3>
+        <div class="notches"><b></b><b></b></div>
+        <p><code>/search</code> lists every mod the community index carries, grouped by category, with new and updated mods marked. Filter with <code>#boss</code> or <code>#cosmetic</code>, mark with space, install with enter.</p>
+      </div>
+      <div class="panel charm reveal">
+        <h3>Dependencies, followed</h3>
+        <div class="notches"><b></b><b></b><b></b></div>
+        <p>Installs pull in what each mod lists. Vengefly also reads every DLL's own references, so a hand-installed mod that needs HKMP or Satchel gets caught too — and <code>/missing</code> fixes it.</p>
+      </div>
+      <div class="panel charm reveal">
+        <h3>The Modding API, kept</h3>
+        <div class="notches"><b></b></div>
+        <p><code>/api install</code> fetches the build that matches your game version, checks its SHA-256, and keeps the vanilla file. <code>/api off</code> plays vanilla without uninstalling a thing.</p>
+      </div>
+      <div class="panel charm reveal">
+        <h3>A doctor that reads the log</h3>
+        <div class="notches"><b></b><b></b></div>
+        <p><code>/doctor</code> parses ModLog.txt: which mods crashed while loading, which were duplicates, which DLLs sit a folder too deep for the API to see, whether a game update quietly removed the API. Most of it is one keypress to fix.</p>
+      </div>
+      <div class="panel charm reveal">
+        <h3>Profiles you can share</h3>
+        <div class="notches"><b></b><b></b></div>
+        <p>A speedrun set, a randomizer set, a vanilla-plus set — switch between them in one keystroke. <code>/profiles share</code> prints a code that rebuilds yours on a friend's machine, installing what they're missing.</p>
+      </div>
+      <div class="panel charm reveal">
+        <h3>Saves, guarded</h3>
+        <div class="notches"><b></b></div>
+        <p>Each launch snapshots your save slots — the <code>.dat</code>, its <code>.bak1</code> and the API's <code>modded.json</code> together — so a misbehaving mod can't take a 112% file with it.</p>
+      </div>
+      <div class="panel charm reveal">
+        <h3>Lumafly-compatible</h3>
+        <div class="notches"><b></b></div>
+        <p>Same folder layout and file names as Lumafly and Scarab, so all three can manage one install. Vengefly even finds your game through their settings and borrows their version records.</p>
+      </div>
+      <div class="panel charm reveal">
+        <h3>No dependencies at all</h3>
+        <div class="notches"><b></b></div>
+        <p>Pure Python standard library, down to reading .NET assembly metadata. No pip, no build step, no .NET runtime. Updates itself with <code>vengefly update</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="commands">
+  <div class="wrap reveal">
+    <h2>Commands</h2>
+    <p class="lede">Every command works interactively, or one-shot from your shell: <code>vengefly updates</code>.</p>
+    <div class="panel commands">
+      <input class="filter" id="filter" type="search" placeholder="Filter commands…" aria-label="Filter commands" autocomplete="off">
+      <ul class="cmdlist" id="cmdlist"></ul>
+    </div>
+  </div>
+</section>
+
+<section id="platforms">
+  <div class="wrap reveal">
+    <h2>Wherever the game runs</h2>
+    <p class="lede">Found automatically. Or drag the game, its .app, or its Managed folder into the terminal.</p>
+    <div class="panel platforms">
+      <table>
+        <thead><tr><th>Setup</th><th>Found in</th><th>Launches with</th></tr></thead>
+        <tbody>
+          <tr><td>Windows · Steam</td><td>every Steam library, any drive</td><td><span class="yes">✓</span> exe, or Steam</td></tr>
+          <tr><td>Windows · GOG</td><td>registry, GOG Games, GOG Galaxy</td><td><span class="yes">✓</span> exe</td></tr>
+          <tr><td>Windows · Xbox app</td><td>XboxGames/…/Content</td><td><span class="yes">✓</span> exe</td></tr>
+          <tr><td>macOS · Steam / GOG</td><td>Steam library, Applications</td><td><span class="yes">✓</span> the .app</td></tr>
+          <tr><td>macOS · Wineskin, Porting Kit</td><td>the wrapper's prefix, anywhere in Spotlight</td><td><span class="yes">✓</span> the wrapper</td></tr>
+          <tr><td>macOS · CrossOver, Whisky</td><td>their bottles</td><td>the bottle app</td></tr>
+          <tr><td>Linux · Steam native</td><td>every Steam library, Flatpak and Snap Steam</td><td><span class="yes">✓</span> binary, or Steam</td></tr>
+          <tr><td>Linux · Proton</td><td>steamapps/common, saves in compatdata</td><td><span class="yes">✓</span> Steam</td></tr>
+          <tr><td>Linux · Wine, Lutris, Heroic, Bottles</td><td>their prefixes</td><td><span class="yes">✓</span> wine</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap reveal">
+    <h2>Questions</h2>
+    <p class="lede">The ones people ask before the ones they ask in Discord.</p>
+    <div class="faq">
+      <details>
+        <summary>Do I need Lumafly or Scarab as well?</summary>
+        <p>No. Vengefly does the whole job on its own. But if you already use one, keep it: Vengefly uses the same folders (<code>Mods/</code>, <code>Mods/Disabled/</code>) and the same backup names (<code>Assembly-CSharp.dll.v</code>, <code>.m</code>), and reads their records so it knows which versions you have.</p>
+      </details>
+      <details>
+        <summary>The game updated and my mods vanished. What happened?</summary>
+        <p>A game update — or Steam's "verify files" — puts the vanilla <code>Assembly-CSharp.dll</code> back, which removes the Modding API. Your mods are still there. Open Vengefly: it notices, and <code>/api install</code> fetches the API built for the new game version.</p>
+      </details>
+      <details>
+        <summary>Which game version does it support?</summary>
+        <p>All the live ones. Hollow Knight 1.5.78 and the newer 1.5.12620 builds need different mods and different APIs, so Vengefly reads your game's version and uses the ModLinks list made for it. If the API for a brand-new game update isn't in ModLinks yet, Vengefly falls back to the API's own GitHub releases — still checked against their published SHA-256.</p>
+      </details>
+      <details>
+        <summary>How do I know the downloads are safe?</summary>
+        <p>Every mod and every API build in ModLinks comes with a SHA-256 hash. Vengefly checks it before installing and throws the file away if it doesn't match. Archives are unpacked with path checks, and nothing is ever deleted outside your <code>Mods</code> folder.</p>
+      </details>
+      <details>
+        <summary>A mod I installed by hand doesn't load.</summary>
+        <p>Run <code>/doctor</code>. The usual culprit is a zip unpacked one folder too deep (<code>Mods/MyMod/MyMod/MyMod.dll</code>) or a DLL dropped straight into <code>Mods/</code> — the API can't see either. The doctor shows both and moves the files where they belong.</p>
+      </details>
+      <details>
+        <summary>Can I play without mods without uninstalling everything?</summary>
+        <p><code>/api off</code> swaps the vanilla game back in and leaves your mods where they are. <code>/api on</code> brings them back. Or keep a profile with everything switched off.</p>
+      </details>
+      <details>
+        <summary>Does it work with Nexus Mods?</summary>
+        <p>For version checks, yes — add a personal API key in <code>/settings</code>. Nexus doesn't allow downloads through its API for free accounts, so Vengefly links you to the page; drop the file in Downloads and <code>/add</code> installs it.</p>
+      </details>
+      <details>
+        <summary>Where does it keep its own files?</summary>
+        <p>In <code>~/.vengefly</code>: settings, profiles, a record of where each mod came from, the ModLinks cache and your save backups. Nothing else is written outside the game's folder. Set <code>VENGEFLY_HOME</code> to move it.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <svg class="flourish" aria-hidden="true"><use href="#flourish"/></svg>
+    <p>Vengefly is MIT licensed · <a href="https://github.com/faarisaahmed/Vengefly">source</a> · <a href="https://github.com/faarisaahmed/Vengefly/releases">releases</a> · <a href="https://github.com/faarisaahmed/Vengefly/issues">issues</a></p>
+    <p>Sibling of <a href="https://faarisaahmed.github.io/Beastfly/">Beastfly</a>, for Silksong.</p>
+    <p>A fan project. Not affiliated with or endorsed by Team Cherry. Hollow Knight is a trademark of Team Cherry. Mods come from the community's <a href="https://github.com/hk-modding/modlinks">ModLinks</a> index and the <a href="https://github.com/hk-modding/api">Hollow Knight Modding API</a>.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+  var REPO = "faarisaahmed/Vengefly";
+  var RAW = "https://raw.githubusercontent.com/" + REPO + "/main/";
+
+  /* ---------------- install tabs ---------------- */
+  var INSTALL = {
+    mac: {
+      label: "macOS", prompt: "$",
+      step: "Open <b>Terminal</b> and paste:",
+      cmd: "curl -fsSL " + RAW + "get.sh | sh",
+      then: "Then open a new Terminal window and type <code>vengefly</code>. It finds the game — Steam, GOG, or a Wineskin wrapper — and offers to install the Modding API."
+    },
+    windows: {
+      label: "Windows", prompt: "PS>",
+      step: "Open <b>PowerShell</b> and paste:",
+      cmd: "irm " + RAW + "get.ps1 | iex",
+      then: "Then open a new PowerShell window and type <code>vengefly</code>."
+    },
+    linux: {
+      label: "Linux", prompt: "$",
+      step: "Open a terminal and paste:",
+      cmd: "curl -fsSL " + RAW + "get.sh | sh",
+      then: "Then open a new terminal and type <code>vengefly</code>. Native, Proton, Wine, Lutris, Heroic and Bottles installs are all found."
+    },
+    brew: {
+      label: "Homebrew", prompt: "$",
+      step: "Already use Homebrew? One command:",
+      cmd: "brew install faarisaahmed/tap/vengefly",
+      then: "Then type <code>vengefly</code>. Update later with <code>brew upgrade vengefly</code>."
+    }
+  };
+  var ORDER = ["mac", "windows", "linux", "brew"];
+  var ua = (navigator.userAgent || "") + " " + (navigator.platform || "");
+  var detected = /Win/i.test(ua) ? "windows" : /Mac|iPhone|iPad/i.test(ua) ? "mac" : /Linux|X11|CrOS/i.test(ua) ? "linux" : "mac";
+  var tabs = document.getElementById("tabs");
+  var current = detected;
+
+  function show(key) {
+    current = key;
+    var entry = INSTALL[key];
+    document.getElementById("install-step").innerHTML = entry.step;
+    document.getElementById("install-cmd").textContent = entry.cmd;
+    document.getElementById("install-prompt").textContent = entry.prompt;
+    document.getElementById("install-then").innerHTML = entry.then;
+    Array.prototype.forEach.call(tabs.children, function (button) {
+      button.setAttribute("aria-selected", button.dataset.key === key ? "true" : "false");
+    });
+  }
+  ORDER.forEach(function (key) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("role", "tab");
+    button.dataset.key = key;
+    button.innerHTML = INSTALL[key].label + '<span class="here">· you</span>';
+    if (key === detected) button.classList.add("detected");
+    button.addEventListener("click", function () { show(key); });
+    tabs.appendChild(button);
+  });
+  show(detected);
+
+  var copy = document.getElementById("copy");
+  copy.addEventListener("click", function () {
+    var text = INSTALL[current].cmd;
+    function done() {
+      copy.textContent = "Copied"; copy.classList.add("done");
+      setTimeout(function () { copy.textContent = "Copy"; copy.classList.remove("done"); }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else { fallback(); }
+    function fallback() {
+      var area = document.createElement("textarea");
+      area.value = text; document.body.appendChild(area); area.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(area);
+    }
+  });
+
+  /* ---------------- version chip ---------------- */
+  fetch("https://api.github.com/repos/" + REPO + "/releases/latest")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (data) {
+      if (data && data.tag_name) {
+        document.getElementById("version-text").textContent = data.tag_name + " · latest release";
+        document.getElementById("version").title = "Released " + (data.published_at || "").slice(0, 10);
+      }
+    })
+    .catch(function () {});
+
+  /* ---------------- commands ---------------- */
+  var COMMANDS = [
+    ["/search", "Mods", "Browse and install from ModLinks", "/search · /search grimm · /search #boss"],
+    ["/toggle", "Mods", "Turn mods on and off in a checklist", "/toggle · /toggle benchwarp"],
+    ["/add", "Mods", "Install from Downloads, ModLinks, a path or a link", "/add · /add all · /add <name|path|url>"],
+    ["/remove", "Mods", "Uninstall a mod", "/remove <mod>"],
+    ["/info", "Mods", "Details, versions and the dependency tree", "/info <mod>"],
+    ["/updates", "Mods", "Update mods, the Modding API, and Vengefly itself", "/updates · /updates --refresh"],
+    ["/pin", "Mods", "Keep a mod at its current version", "/pin <mod> · /pin"],
+    ["/missing", "Mods", "Find and fix missing dependencies", "from ModLinks and from each DLL's references"],
+    ["/profiles", "Profiles", "Switch, create, rename, save and delete profiles", "/profiles <name>"],
+    ["/profiles share", "Profiles", "Print a code that recreates a profile", "/profiles share [name]"],
+    ["/profiles import", "Profiles", "Recreate someone else's profile, installing what's missing", "/profiles import <code>"],
+    ["/api", "Game", "Install, update, or switch off the Modding API", "/api · /api install · /api off · /api on · /api uninstall"],
+    ["/launch", "Game", "Back up saves and start Hollow Knight", "native, Steam, Wine or your wrapper"],
+    ["/doctor", "Game", "Find out why mods aren't loading, and fix it", "API, vanilla backup, ModLog, folders, duplicates, dependencies"],
+    ["/logs", "Game", "What the Modding API logged last run", "/logs · /logs 100 · /logs --errors · /logs old · /logs player"],
+    ["/backup", "Game", "Snapshot your save slots", "/backup · /backup all · /backup list · /backup restore"],
+    ["/setup", "Game", "Find the game and install the Modding API", ""],
+    ["/settings", "Other", "Everything toggleable, paths and sources", "/settings <key> <value>"],
+    ["/open", "Other", "Open a folder in your file manager", "mods · game · managed · saves · logs · backups · downloads"],
+    ["/ls", "Other", "List installed mods as text", "/ls --enabled · /ls --disabled · /ls --json"],
+    ["/help", "Other", "All of this, in the terminal", "/help <command>"]
+  ];
+  var list = document.getElementById("cmdlist");
+  function render(query) {
+    query = (query || "").toLowerCase().trim();
+    list.innerHTML = "";
+    var shown = 0;
+    COMMANDS.forEach(function (c) {
+      var hay = (c[0] + " " + c[1] + " " + c[2] + " " + c[3]).toLowerCase();
+      if (query && hay.indexOf(query) === -1) return;
+      shown++;
+      var li = document.createElement("li");
+      var name = document.createElement("div");
+      name.className = "name";
+      name.textContent = c[0];
+      var group = document.createElement("span");
+      group.className = "group"; group.textContent = c[1];
+      name.appendChild(group);
+      var what = document.createElement("div");
+      what.className = "what"; what.textContent = c[2];
+      if (c[3]) { var small = document.createElement("small"); small.textContent = c[3]; what.appendChild(small); }
+      li.appendChild(name); li.appendChild(what);
+      list.appendChild(li);
+    });
+    if (!shown) {
+      var none = document.createElement("li");
+      none.className = "none"; none.textContent = "Nothing matches — try /help in Vengefly.";
+      list.appendChild(none);
+    }
+  }
+  document.getElementById("filter").addEventListener("input", function (e) { render(e.target.value); });
+  render("");
+
+  /* ---------------- terminal demo ---------------- */
+  var screen = document.getElementById("screen");
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  var P = '<span class="t-acc">vengefly&gt;</span> ';
+  var SCRIPT = [
+    { out: '<span class="t-w">vengefly 0.1 · Hollow Knight mod manager</span>\n\n  <span class="t-acc">●</span> <b class="t-w">Default</b><span class="t-dim">  ·  12 of 14 mods on  ·  </span><span class="t-ok">API v78</span><span class="t-dim">  ·  HK 1.5.12620 · macOS</span>\n  <span class="t-warn">!</span> 2 updates available - <span class="t-acc">/updates</span>.\n\n', wait: 900 },
+    { type: "/search #boss", wait: 500 },
+    { out: '\n<b class="t-w">ModLinks  · #boss</b><span class="t-dim">  ·  ✓ installed  ↑ update  ★ new</span>\n\n   [ ] Abskoth                  1.0.0.0\n   [<span class="t-acc">x</span>] Ancient Aspid            1.0.0.9   <span class="t-acc">★</span>\n   [ ] Any Radiance 3.0         1.0.0.0\n <span class="t-acc">❯</span> [<span class="t-acc">x</span>] Pale Court               1.1.1.7\n\n<span class="t-dim">  A new area and boss rush  ·  needs FrogCore, SFCore, Vasi</span>\n<span class="t-dim">  ↑↓ move   space mark   / filter   enter install marked   q cancel</span>\n', wait: 1700 },
+    { out: '  <span class="t-ok">✓</span> Installed <b class="t-w">Ancient Aspid</b> <span class="t-dim">1.0.0.9</span>\n  Pale Court also needs 2 dependencies: FrogCore, Vasi\n  <span class="t-ok">✓</span> FrogCore <span class="t-dim">1.0.0.0  dependency</span>\n  <span class="t-ok">✓</span> Vasi <span class="t-dim">2.0.0.0  dependency</span>\n  <span class="t-ok">✓</span> Installed <b class="t-w">Pale Court</b> <span class="t-dim">1.1.1.7</span>\n\n', wait: 1100 },
+    { type: "/doctor", wait: 400 },
+    { out: '\n<b class="t-w">Doctor</b>\n\n  <span class="t-ok">✓</span> Game found <span class="t-dim">· Hollow Knight 1.5.12620 · macOS build</span>\n  <span class="t-ok">✓</span> Modding API installed <span class="t-dim">· v78</span>\n  <span class="t-ok">✓</span> Vanilla backup kept <span class="t-dim">· Assembly-CSharp.dll.v</span>\n  <span class="t-bad">✗</span> <b class="t-w">1 mod failed to load 2 min ago</b>\n      <span class="t-dim">MyBossMod - crashed while initialising</span>\n  <span class="t-bad">✗</span> <b class="t-w">1 mod won\'t load: DLLs are one folder too deep</b>\n      <span class="t-dim">MyMod → MyMod/MyMod.dll</span>\n\n  Move them up? <span class="t-dim">[Y/n]</span> y  <span class="t-ok">✓</span> Moved 1 file up a level.\n\n', wait: 1600 },
+    { type: "/api off", wait: 400 },
+    { out: '\n  <span class="t-ok">✓</span> Switched to vanilla. Mods stay installed - /api on brings them back.\n\n', wait: 2600 }
+  ];
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var html = "";
+  function paint(caret) { screen.innerHTML = html + (caret ? '<span class="caret">&nbsp;</span>' : ""); screen.scrollTop = screen.scrollHeight; }
+  function run(i) {
+    if (i >= SCRIPT.length) { setTimeout(function () { html = ""; run(0); }, 2200); return; }
+    var step = SCRIPT[i];
+    if (step.out) { html += step.out; paint(false); setTimeout(function () { run(i + 1); }, step.wait); return; }
+    html += P; var typed = 0;
+    (function key() {
+      if (typed < step.type.length) {
+        html += esc(step.type.charAt(typed++)); paint(true);
+        setTimeout(key, 55 + Math.random() * 60);
+      } else {
+        html += "\n"; paint(false); setTimeout(function () { run(i + 1); }, step.wait);
+      }
+    })();
+  }
+  if (reduce) {
+    screen.style.height = "auto";
+    SCRIPT.forEach(function (s) { html += s.out ? s.out : P + esc(s.type) + "\n"; });
+    paint(false);
+  } else {
+    var started = false;
+    var start = function () { if (!started) { started = true; run(0); } };
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries, obs) {
+        if (entries[0].isIntersecting) { start(); obs.disconnect(); }
+      }, { threshold: 0.25 }).observe(screen);
+    } else { start(); }
+  }
+
+  /* ---------------- reveal on scroll ---------------- */
+  var reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window && !reduce) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("seen"); io.unobserve(e.target); } });
+    }, { threshold: 0.12 });
+    reveals.forEach(function (el) { io.observe(el); });
+  } else {
+    reveals.forEach(function (el) { el.classList.add("seen"); });
+  }
+
+  /* ---------------- soul motes ---------------- */
+  var canvas = document.getElementById("motes");
+  if (!reduce && canvas.getContext) {
+    var ctx = canvas.getContext("2d"), motes = [], w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    function size() {
+      w = window.innerWidth; h = window.innerHeight;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      canvas.style.width = w + "px"; canvas.style.height = h + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function mote(fresh) {
+      return { x: Math.random() * w, y: fresh ? h + 10 : Math.random() * h,
+               r: 0.6 + Math.random() * 1.8, s: 0.12 + Math.random() * 0.35,
+               drift: Math.random() * Math.PI * 2, a: 0.15 + Math.random() * 0.5 };
+    }
+    size();
+    var count = Math.round(Math.min(70, w / 22));
+    for (var k = 0; k < count; k++) motes.push(mote(false));
+    window.addEventListener("resize", size);
+    (function frame() {
+      ctx.clearRect(0, 0, w, h);
+      for (var m = 0; m < motes.length; m++) {
+        var p = motes[m];
+        p.y -= p.s; p.drift += 0.01; p.x += Math.sin(p.drift) * 0.25;
+        if (p.y < -10) motes[m] = p = mote(true);
+        var g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 4);
+        g.addColorStop(0, "rgba(210,225,255," + p.a + ")");
+        g.addColorStop(1, "rgba(150,190,255,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 4, 0, Math.PI * 2); ctx.fill();
+      }
+      requestAnimationFrame(frame);
+    })();
+  }
+})();
+</script>
+</body>
+</html>
