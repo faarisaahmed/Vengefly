@@ -91,9 +91,9 @@ nav.top .links a:hover { color: var(--pale); text-decoration: none; }
 }
 
 /* ---------- hero ---------- */
-.hero { text-align: center; padding: 84px 0 40px; }
+.hero { text-align: center; padding: clamp(28px, 5vh, 56px) 0 24px; }
 .hero .logo {
-  width: min(300px, 70vw); height: auto;
+  width: min(clamp(150px, 22vh, 230px), 60vw); height: auto;
   filter: drop-shadow(0 0 28px rgba(150, 190, 255, .28)) drop-shadow(0 12px 24px rgba(0, 0, 0, .6));
   animation: hover 6s ease-in-out infinite;
 }
@@ -105,15 +105,22 @@ nav.top .links a:hover { color: var(--pale); text-decoration: none; }
 }
 .hero h1 {
   font-family: var(--serif); font-weight: 700; letter-spacing: .22em;
-  font-size: clamp(44px, 8vw, 84px); margin: 26px 0 0; line-height: 1;
+  font-size: clamp(40px, min(7vw, 9vh), 76px); margin: clamp(8px, 2vh, 18px) 0 0; line-height: 1;
   background: linear-gradient(180deg, #ffffff 10%, #b8c6e0 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
   text-shadow: 0 0 40px rgba(150, 190, 255, .12);
   padding-left: .22em;
 }
-.flourish { display: block; margin: 18px auto; width: min(420px, 80vw); height: 28px; color: var(--mist); opacity: .85; }
+.flourish { display: block; margin: clamp(8px, 1.6vh, 16px) auto; width: min(420px, 80vw); height: 28px; color: var(--mist); opacity: .85; }
 .hero .tagline { font-family: var(--prose); font-style: italic; font-size: clamp(22px, 3vw, 28px); color: var(--mist); margin: 0 auto; max-width: 720px; }
-.hero .sub { color: var(--dim); max-width: 640px; margin: 14px auto 0; }
+.hero .sub { color: var(--dim); max-width: 640px; margin: 10px auto 0; font-size: 15px; }
+.hero .install { margin-top: clamp(18px, 3.5vh, 32px); text-align: left; }
+.hero .meta { display: flex; justify-content: center; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 18px; font-size: 14px; }
+.hero .meta a { color: var(--mist); }
+.hero .meta a:hover { color: var(--pale); }
+.hero .meta .chip { margin-top: 0; }
+#install { scroll-margin-top: 90px; }
+
 .cta { display: flex; justify-content: center; gap: 14px; margin-top: 30px; flex-wrap: wrap; }
 .button {
   display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 999px;
@@ -167,7 +174,7 @@ h2 {
 .copy:hover { border-color: var(--soul); }
 .copy.done { color: var(--ok); border-color: var(--ok); }
 .install .then { color: var(--dim); font-size: 14px; margin: 14px 0 0; }
-.install .note { margin: 14px 0 0; font-size: 14px; color: var(--mist); border-left: 2px solid var(--infection); padding: 2px 0 2px 12px; }
+.launch-note { margin: 22px auto 0; max-width: 780px; font-size: 14px; color: var(--mist); border-left: 2px solid var(--infection); padding: 2px 0 2px 12px; }
 
 /* ---------- terminal ---------- */
 .terminal { max-width: 860px; margin: 0 auto; overflow: hidden; }
@@ -289,21 +296,7 @@ footer p { margin: 6px 0; }
     <svg class="flourish" aria-hidden="true"><use href="#flourish"/></svg>
     <p class="tagline">A Hollow Knight mod manager for the terminal.</p>
     <p class="sub">Install, update and switch mods from ModLinks, put the Modding API in place in one command, and find out why a mod didn't load — on every platform the game runs on.</p>
-    <div class="cta">
-      <a class="button primary" href="#install">Install Vengefly</a>
-      <a class="button" href="https://github.com/faarisaahmed/Vengefly">View on GitHub</a>
-    </div>
-    <span class="chip" id="version"><span class="dot"></span><span id="version-text">latest release</span></span>
-  </div>
-</header>
-
-<main>
-
-<section id="install">
-  <div class="wrap reveal">
-    <h2>Install</h2>
-    <p class="lede">One line. Python is fetched privately if you don't have it.</p>
-    <div class="panel install">
+    <div class="panel install" id="install">
       <div class="tabs" role="tablist" id="tabs"></div>
       <div class="body">
         <p class="step" id="install-step"></p>
@@ -313,11 +306,17 @@ footer p { margin: 6px 0; }
           <button class="copy" id="copy" type="button">Copy</button>
         </div>
         <p class="then" id="install-then"></p>
-        <p class="note">No launch options, no injectors: the Modding API is part of the game's own code, so mods load whether you start the game from Steam, GOG, a Wine wrapper or <code>/launch</code>.</p>
       </div>
     </div>
+    <div class="meta">
+      <span class="chip" id="version"><span class="dot"></span><span id="version-text">latest release</span></span>
+      <a href="https://github.com/faarisaahmed/Vengefly">View on GitHub →</a>
+      <a href="#demo">See it run ↓</a>
+    </div>
   </div>
-</section>
+</header>
+
+<main>
 
 <section id="demo">
   <div class="wrap reveal">
@@ -327,6 +326,7 @@ footer p { margin: 6px 0; }
       <div class="bar"><i></i><i></i><i></i><span>vengefly</span></div>
       <pre id="screen" aria-label="Animated example of a Vengefly session"></pre>
     </div>
+    <p class="note launch-note">No launch options, no injectors: the Modding API is part of the game's own code, so mods load whether you start the game from Steam, GOG, a Wine wrapper or <code>/launch</code>.</p>
   </div>
 </section>
 
