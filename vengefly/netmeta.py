@@ -274,6 +274,21 @@ class Assembly:
             out.append((self.string(name), "%d.%d.%d.%d" % (major, minor, build, revision)))
         return out
 
+    def type_references(self):
+        """{(assembly, namespace, name)} of every outside type used here.
+
+        Nested types are left out: their scope is the type around them, which
+        is listed in its own right.
+        """
+        out = set()
+        for index in range(1, self.count(0x01) + 1):
+            scope, name, namespace = self.row(0x01, index)
+            if scope & 3 != 2 or not scope >> 2:         # 2: an AssemblyRef
+                continue
+            assembly = self.string(self.row(0x23, scope >> 2)[6])
+            out.add((assembly, self.string(namespace), self.string(name)))
+        return out
+
     def find_type(self, namespace, name):
         """1-based TypeDef index of namespace.name, or None."""
         for index in range(1, self.count(0x02) + 1):

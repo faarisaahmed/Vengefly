@@ -33,6 +33,8 @@ ModLinks  · #boss  ·  ✓ installed  ↑ update  ★ new
 - **Find out why a mod didn't load.** `/doctor` reads ModLog.txt and the
   Mods folder: crashed mods, duplicates, DLLs a folder too deep, missing
   libraries, an API a game update removed. Most fixes are one keypress.
+- **Nexus mods install themselves.** Download one in your browser and Vengefly
+  picks it up.
 - **Profiles you can share**, update checks, pinning, and save backups before
   every launch — without ever typing a mod's folder name.
 
@@ -100,6 +102,41 @@ one-shot from your shell: `vengefly updates`, `vengefly ls --json`.
 | `/updates` | Update Vengefly, the Modding API and your mods. `--refresh` re-downloads ModLinks first. |
 | `/pin <mod>` | Keep a mod at its current version; `/updates` skips it. Again to unpin. |
 | `/missing` | Every dependency an enabled mod lacks — switches on the ones that are installed but off, installs the ones in ModLinks. |
+
+### Mods from Nexus
+
+Download the mod in your browser, with the normal **Manual download** button.
+That's all: if Vengefly is open it installs the mod as soon as the download
+finishes, and if it isn't, it does so the next time you open it. A free Nexus
+account is enough and no API key is needed.
+
+```
+vengefly>   New from Nexus: Some Mod-28-1-2-0-1758980847.zip
+  ✓ Installed Some Mod 1.2.0
+```
+
+- **Only real Nexus downloads install without a question.** Browsers record
+  where a file came from, and that record is what's checked, not the file's
+  name. Other mods that land in Downloads are asked about first, because a mod
+  is code that runs on your computer. Firefox on Linux, and Safari when it
+  unzips downloads for you, leave no record, so those are asked about too.
+- **Only Hollow Knight mods.** The DLLs inside say which game they were built
+  for. Silksong mods are left for
+  [Beastfly](https://github.com/faarisaahmed/Beastfly).
+- **A newer version replaces the old one**, even if the file was renamed, and
+  a mod you had switched off stays off. An older version asks first.
+- `.zip`, `.7z`, `.rar`, `.dll` and unzipped folders all work. `.7z` and `.rar`
+  are opened with what your system has: macOS and recent Windows can do it
+  alone, otherwise install 7-Zip.
+- Files already in Downloads before this feature first runs are left alone;
+  `/add` lists them. Your downloads are never moved or deleted.
+
+`/settings` has both switches: *Pick up new downloads* and *Install Nexus
+downloads unasked*.
+
+Many mods are in ModLinks too, where `/search` installs them with their
+dependencies and `/updates` keeps them current. Skins and other files with no
+DLL aren't installed; Vengefly says so and leaves them in Downloads.
 
 ### Profiles
 

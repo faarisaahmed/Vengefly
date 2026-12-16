@@ -18,11 +18,13 @@ import json
 import os
 import re
 import shutil
+import tempfile
 import time
 import zipfile
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
+from . import archives
 from . import config as cfg
 from . import netmeta
 from . import platforms as plat
@@ -597,23 +599,45 @@ def install_archive(archive, conf, name=None, source="manual", source_id="",
         raise InstallError("No game path configured. Run /setup first.")
     conf.mods_dir.mkdir(parents=True, exist_ok=True)
 
+    if archives.handles(archive) and archive.is_file():
+        # Unpack under the archive's own name, then carry on as for a folder.
+        with tempfile.TemporaryDirectory(prefix="vengefly-") as scratch:
+            folder = Path(scratch) / archive.stem
+            if not archives.extract(archive, folder):
+                raise InstallError("Nothing on this computer can open %s. Install 7-Zip, or "
+                                   "unpack it and /add the folder." % archive.name)
+            return install_archive(folder, conf, name=name, source=source,
+                                   source_id=source_id, version=version)
+
+    if source == "manual" and not version:
+        # A Nexus download keeps its id and version in its name; remember
+        # them so /updates can check it later.
+        from .sources import nexus
+        parsed = nexus.parse_folder_name(archive.name)
+        if parsed:
+            source, source_id, version = "nexus", str(parsed["mod_id"]), parsed["version"]
+
     if archive.is_dir():
         files = [(str(p), p.relative_to(archive).as_posix())
                  for p in sorted(archive.rglob("*")) if p.is_file()]
         plan = plan_archive([relative for _, relative in files])
+        if not any(relative.lower().endswith(".dll") for _, items in plan
+                   for _, relative in items):
+            raise InstallError("There's no .dll in %s, so it isn't a mod the API can load."
+                               % archive.name)
         lookup = {relative: path for path, relative in files}
         mods = []
         for folder, items in plan:
-            mod_name = name if (name and len(plan) == 1) else (folder or archive.name)
+            mod_name = name if (name and len(plan) == 1) else (
+                folder or _name_from_archive(archive))
             pairs = [(lookup.get(member, member), relative) for member, relative in items]
             mods.append(_place(conf, _clean_name(mod_name), pairs, opener=None,
                                source=source, source_id=source_id, version=version))
-        if not mods:
-            raise InstallError("%s has nothing in it to install." % archive.name)
         return mods
 
     if archive.suffix.lower() == ".dll":
-        mod_name = _clean_name(name or archive.stem)
+        # The API doesn't mind what the folder is called, but people do.
+        mod_name = _clean_name(name or _name_from_archive(archive))
         return [_place(conf, mod_name, [(str(archive), archive.name)], opener=None,
                        source=source, source_id=source_id, version=version)]
 
@@ -634,11 +658,6 @@ def install_archive(archive, conf, name=None, source="manual", source_id="",
                                for _, r in items):
             raise InstallError("There's no .dll in %s, so it isn't a mod the API can load."
                                % archive.name)
-        if source == "manual" and not version:
-            from .sources import nexus
-            parsed = nexus.parse_folder_name(archive.name)
-            if parsed:
-                source, source_id, version = "nexus", str(parsed["mod_id"]), parsed["version"]
         mods = []
         total = sum(len(items) for _, items in plan)
         done = [0]
@@ -661,9 +680,13 @@ def install_archive(archive, conf, name=None, source="manual", source_id="",
 
 def _name_from_archive(archive):
     from .sources import nexus
-    parsed = nexus.parse_folder_name(archive.stem)
+    parsed = nexus.parse_folder_name(archive.name)
     if parsed:
         return parsed["name"]
+    if archive.is_dir():
+        return archive.name
+    if archive.suffix.lower() == ".dll":
+        return archive.stem
     return strip_version(archive.stem) or archive.stem
 
 
@@ -874,13 +897,16 @@ def _describe(path):
             if lowered.startswith(("assembly-csharp", "mmhook_", "unityengine")):
                 return None
             return "1 dll"
-        if not lowered.endswith(".zip") or not zipfile.is_zipfile(str(path)):
+        if archives.handles(path):
+            names = archives.names(path) or []
+        elif not lowered.endswith(".zip") or not zipfile.is_zipfile(str(path)):
             return None
-        try:
-            with zipfile.ZipFile(str(path)) as zf:
-                names = zf.namelist()
-        except (zipfile.BadZipFile, OSError):
-            return None
+        else:
+            try:
+                with zipfile.ZipFile(str(path)) as zf:
+                    names = zf.namelist()
+            except (zipfile.BadZipFile, OSError):
+                return None
         if any(Path(n).name in API_MARKERS for n in names):
             return None
         return _dll_summary(sum(1 for n in names if n.lower().endswith(".dll")

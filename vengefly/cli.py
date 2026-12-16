@@ -8,10 +8,13 @@ import time
 from pathlib import Path
 
 from . import api as api_mod
+from . import arrivals as arrivals_mod
+from . import archives
 from . import config as cfg
 from . import deps as deps_mod
 from . import doctor as doctor_mod
 from . import game as game_mod
+from . import keys
 from . import mods as mods_mod
 from . import picker
 from . import platforms as plat
@@ -39,6 +42,8 @@ class App:
         # Set once the Modding API has been offered, so a "no" isn't re-asked
         # on every command for the rest of the session.
         self.asked_api = False
+        self._watcher = None
+        self.in_repl = False
 
     # ------------------------------------------------------------ state
 
@@ -160,8 +165,13 @@ class App:
             else:
                 ui.info("/help lists everything.")
             return
+        self.guard(name, handler[0], self, args)
+
+    @staticmethod
+    def guard(name, action, *args):
+        """Run one command, turning whatever goes wrong into a message."""
         try:
-            handler[0](self, args)
+            action(*args)
         except (ProfileError, mods_mod.InstallError, mods_mod.UnsafePath,
                 game_mod.LaunchError, modlinks.SourceError, api_mod.ApiError,
                 nexus.NexusError) as error:
@@ -182,9 +192,27 @@ class App:
                 import traceback
                 traceback.print_exc()
 
+    # ------------------------------------------------------------ downloads
+
+    def watcher(self):
+        """Keeps an eye on Downloads; None while that's off or has no point."""
+        if not self.conf["watch_downloads"] or not self.conf.configured:
+            return None
+        folder = self.conf.downloads
+        if self._watcher is None or self._watcher.folder != Path(folder):
+            self._watcher = arrivals_mod.Watcher(
+                folder, self.conf["nexus_game_slug"], mods_mod.describe_archive,
+                lambda path: arrivals_mod.for_this_game(path, self.conf))
+        return self._watcher
+
+    def new_downloads(self):
+        watcher = self.watcher()
+        return watcher.poll() if watcher else []
+
     def repl(self):
         print()
         print(ui.title())
+        self.in_repl = prompt_mod.interactive()
         self.startup_report()
         entries = menu_entries()
         provider = arg_provider(self)
@@ -193,7 +221,10 @@ class App:
         while self.running:
             try:
                 line = prompt_mod.read_line(ui.accent(PROMPT), entries, history,
-                                            provider)
+                                            provider, watch=self.new_downloads)
+            except prompt_mod.Interrupted as found:
+                self.guard("add", _take_in, self, found.payload)
+                continue
             except EOFError:
                 print()
                 cmd_exit(self, [])
@@ -261,6 +292,9 @@ class App:
         if sys.stdin.isatty():
             ui.info("Type " + ui.accent("/") + ui.grey(" for commands, ")
                     + ui.accent("/doctor") + ui.grey(" if mods aren't loading."))
+            watcher = self.watcher() if self.in_repl else None
+            if watcher and watcher.fresh:
+                ui.info("Download a mod from Nexus and it installs itself from now on.")
         print()
 
 
@@ -834,7 +868,7 @@ def _add_from_downloads(app, preselect):
     found = _installable_downloads(app)
     if not found:
         ui.fail("Nothing installable in %s." % app.conf.downloads)
-        ui.info("Vengefly looks for .zip files, loose .dll files and mod folders.")
+        ui.info("Vengefly looks for .zip, .7z, .rar and .dll files, and mod folders.")
         ui.info("/search installs straight from ModLinks instead.")
         return
 
@@ -907,6 +941,109 @@ def _local_candidates(app, query):
     return hits[:9]
 
 
+def _watching(app):
+    """True when a finished download will be noticed: an open, watched prompt."""
+    return app.in_repl and bool(app.conf["watch_downloads"])
+
+
+def _take_in(app, arrivals):
+    """Deal with mods that have just turned up in the Downloads folder.
+
+    From Nexus and built for this game: installed on the spot, which is what
+    downloading it was for. Anything else is asked about, because a mod is
+    code and a website can drop a file in Downloads without being invited.
+    """
+    asking = []
+    count = 0
+    for arrival in arrivals:
+        if arrival.description is None:
+            _explain_no_dll(arrival)
+        elif arrival.trusted and app.conf["trust_nexus"] and not _older_than_installed(
+                app, arrival):
+            count += _take_in_one(app, arrival)
+        else:
+            asking.append(arrival)
+
+    if len(asking) > 3:
+        ui.note("%d new downloads look like mods - %s to pick from them." % (
+            len(asking), ui.accent("/add")))
+    else:
+        for arrival in asking:
+            likely = arrival.verdict == arrivals_mod.YES and (
+                arrival.nexus or bool(arrival.parsed))
+            size = _human_size(arrival.path)
+            print("  " + ui.accent("+") + " "
+                  + ui.bold(ui.white(arrival.path.name))
+                  + ui.grey("  " + arrival.description + (" · " + size if size else "")))
+            newer = _older_than_installed(app, arrival)
+            if newer:
+                ui.info("You have %s %s, which is newer." % (newer.name, newer.version))
+            elif arrival.verdict != arrivals_mod.YES:
+                ui.info("It doesn't use the Modding API itself, so it may not load.")
+            elif not arrival.nexus:
+                ui.info("Couldn't confirm it came from Nexus, so only say yes if you "
+                        "trust it.")
+            keys.discard()
+            if ui.confirm("Install it?", likely and not newer):
+                count += _take_in_one(app, arrival)
+            else:
+                ui.info("Left alone. /add installs it if you change your mind.")
+    if count:
+        _note_if_running(app)
+    print()
+
+
+def _take_in_one(app, arrival):
+    """Install one arrival. A failure is reported here so the rest still go."""
+    if arrival.nexus:
+        print("  " + ui.grey("New from Nexus: " + arrival.path.name))
+    try:
+        twin = _nexus_twin(app, arrival)
+        return _install_local(app, arrival.path, name=twin.id if twin else None)
+    except (mods_mod.InstallError, mods_mod.UnsafePath, OSError) as error:
+        ui.progress_done()
+        ui.fail("%s: %s" % (arrival.path.name, error))
+        return 0
+    finally:
+        app.invalidate()
+
+
+def _explain_no_dll(arrival):
+    name = arrival.path.name
+    if archives.handles(arrival.path) and archives.names(arrival.path) is None:
+        ui.note("%s is here, but nothing on this computer can open it." % name)
+        ui.info("Install 7-Zip, or unpack it and /add the folder.")
+    else:
+        ui.note("%s from Nexus has no mod DLL in it, so it's still in Downloads." % name)
+        ui.info("It may be a skin or texture pack - its Nexus page says where it goes.")
+
+
+def _nexus_twin(app, arrival):
+    """The installed mod this is another version of, if there is exactly one.
+
+    A Nexus page can offer several files, and authors rename them between
+    versions, so the page's id and a shared DLL have to agree.
+    """
+    if not arrival.parsed:
+        return None
+    number = str(arrival.parsed["mod_id"])
+    candidates = [m for m in app.mods() if m.source == "nexus" and m.source_id == number]
+    if not candidates:
+        return None
+    inside = {a.name.lower() for a in arrivals_mod.assemblies_in(arrival.path)}
+    twins = [m for m in candidates
+             if inside & {Path(d).stem.lower() for d in m.assemblies}]
+    return twins[0] if len(twins) == 1 else None
+
+
+def _older_than_installed(app, arrival):
+    """The installed copy, when it is newer than what was just downloaded."""
+    twin = _nexus_twin(app, arrival)
+    if twin and twin.version and modlinks.is_newer(twin.version, arrival.parsed["version"]):
+        return twin
+    return None
+
+
 def _adopt_listing(app, mod):
     """Name a freshly installed file after its ModLinks entry, when it has one."""
     catalog = app.cached_catalog()
@@ -919,11 +1056,14 @@ def _adopt_listing(app, mod):
     mods_mod.remember(app.conf, mod)
 
 
-def _install_local(app, path, source="manual", source_id="", version=""):
+def _install_local(app, path, source="manual", source_id="", version="", name=None):
     label = ui.truncate(path.name, 24)
+    watcher = app.watcher()
+    if watcher:
+        watcher.note(path)                           # no need to bring it up again
     try:
         installed = mods_mod.install_archive(
-            path, app.conf, source=source, source_id=source_id, version=version,
+            path, app.conf, name=name, source=source, source_id=source_id, version=version,
             on_progress=lambda done, total: ui.progress(label, done, total))
     finally:
         ui.progress_done()
@@ -1335,7 +1475,8 @@ def cmd_updates(app, args):
         print()
         print("  " + ui.warn(ui.UPDATE) + " " + ui.white(mod.name)
               + ui.grey("  %s → " % (current or "?")) + ui.warn(latest) + ui.grey("  nexus"))
-        ui.info("    Nexus blocks API downloads. Grab it here, then /add it:")
+        ui.info("    " + ("Download it here and Vengefly installs it:" if _watching(app)
+                          else "Nexus blocks API downloads. Grab it here, then /add it:"))
         ui.info("    " + nexus.page_url(app.conf, mod.source_id))
     print()
 
@@ -2281,6 +2422,8 @@ TOGGLES = [
         ("auto_install_deps", "Auto-install dependencies"),
         ("auto_enable_new", "Auto-enable new mods"),
         ("confirm_remove", "Confirm before removing"),
+        ("watch_downloads", "Pick up new downloads"),
+        ("trust_nexus", "Install Nexus downloads unasked"),
     ]),
     ("UPDATES", [
         ("check_updates", "Check for updates"),
@@ -2318,6 +2461,8 @@ SETTING_HELP = {
     "auto_install_deps": "Fetch a mod's dependencies from ModLinks when installing it.",
     "auto_enable_new": "Switch newly installed mods on straight away.",
     "confirm_remove": "Ask before deleting a mod's files.",
+    "watch_downloads": "Notice mods that land in your Downloads folder and install them.",
+    "trust_nexus": "Skip the question for files your browser got from Nexus. Others always ask.",
     "check_updates": "Look for updates in the cached index at startup.",
     "auto_update": "Install ModLinks updates from /updates without asking.",
     "update_api": "Include the Modding API in /updates.",
@@ -2753,7 +2898,9 @@ COMMANDS = {
     "toggle":   (cmd_toggle, "", "Turn mods on and off", "MODS",
                  ["Arrow keys and space, or /toggle <mod> to flip one."]),
     "add":      (cmd_add, "", "Install from Downloads, ModLinks or a link", "MODS",
-                 ["/add            pick from Downloads in a list",
+                 ["New mods in Downloads are picked up by themselves while",
+                  "Vengefly is open, or the next time it opens.",
+                  "/add            pick from Downloads in a list",
                   "/add all        install everything in Downloads",
                   "/add <name>     from Downloads or ModLinks",
                   "/add <path>     a zip, dll or folder dragged into the terminal",
